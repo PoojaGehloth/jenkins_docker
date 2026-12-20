@@ -1,3 +1,4 @@
+
 pipeline {
     agent any
 
@@ -6,11 +7,23 @@ pipeline {
         IMAGE_TAG = 'latest'
         CONTAINER_NAME = 'my-python-container'
         APP_PORT = '5000'
+
+        PATH = "C:\\Users\\Pooja\\AppData\\Local\\Programs\\DockerDesktop\\resources\\bin;${env.PATH}"
     }
 
     stages {
 
-        // Stage 1: Build Docker Image
+        stage('Docker Environment Check') {
+            steps {
+                bat '''
+                    echo Checking Docker installation...
+                    where.exe docker
+                    docker --version
+                    docker info
+                '''
+            }
+        }
+
         stage('Build Docker Image') {
             steps {
                 bat '''
@@ -19,23 +32,6 @@ pipeline {
             }
         }
 
-        // Stage 2: Docker Environment Check
-        stage('Docker Environment Check') {
-            steps {
-                powershell '''
-                    Write-Host "Windows User:"
-                    whoami
-
-                    Write-Host "Docker Version:"
-                    docker --version
-
-                    Write-Host "Docker Engine:"
-                    docker info --format "{{.ServerVersion}}"
-                '''
-            }
-        }
-
-        // Stage 3: Login to Docker Hub
         stage('Login to DockerHub') {
             steps {
                 withEnv(["DOCKER_CONFIG=${env.WORKSPACE}\\.docker"]) {
@@ -49,8 +45,7 @@ pipeline {
                         powershell '''
                             $ErrorActionPreference = "Stop"
 
-                            New-Item -ItemType Directory `
-                                -Force -Path $env:DOCKER_CONFIG | Out-Null
+                            New-Item -ItemType Directory -Force -Path $env:DOCKER_CONFIG | Out-Null
 
                             $configPath = Join-Path $env:DOCKER_CONFIG "config.json"
                             '{"auths":{}}' | Set-Content -Path $configPath -Encoding ASCII
@@ -58,8 +53,9 @@ pipeline {
                             $cleanUser = $env:DOCKER_USER.Trim()
                             $cleanToken = $env:DOCKER_TOKEN.Trim()
 
-                            if ([string]::IsNullOrWhiteSpace($cleanUser) -or [string]::IsNullOrWhiteSpace($cleanToken)) {
-                                throw "DOCKER_USER or DOCKER_TOKEN is empty"
+                            if ([string]::IsNullOrWhiteSpace($cleanUser) -or
+                                [string]::IsNullOrWhiteSpace($cleanToken)) {
+                                throw "Docker credentials are empty"
                             }
 
                             $psi = New-Object System.Diagnostics.ProcessStartInfo
@@ -98,7 +94,6 @@ pipeline {
             }
         }
 
-        // Stage 4: Push Docker Image
         stage('Push Image') {
             steps {
                 withEnv(["DOCKER_CONFIG=${env.WORKSPACE}\\.docker"]) {
@@ -109,7 +104,6 @@ pipeline {
             }
         }
 
-        // Stage 5: Deploy Container
         stage('Deploy Container') {
             steps {
                 withEnv(["DOCKER_CONFIG=${env.WORKSPACE}\\.docker"]) {
