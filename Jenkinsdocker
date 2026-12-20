@@ -24,16 +24,16 @@ pipeline {
         // Stage 2: Docker Environment Check
         stage('Docker Environment Check') {
             steps {
-                powershell '''
-                    Write-Host "Windows User:"
-                    whoami
+               powershell '''
+    Write-Host "Windows User:"
+    [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
 
-                    Write-Host "Docker Version:"
-                    docker --version
+    Write-Host "Docker Version:"
+    docker --version
 
-                    Write-Host "Docker Engine:"
-                    docker info --format "{{.ServerVersion}}"
-                '''
+    Write-Host "Docker Engine:"
+    docker info --format "{{.ServerVersion}}"
+'''
             }
         }
 
